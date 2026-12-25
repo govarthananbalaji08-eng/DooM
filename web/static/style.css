@@ -1,0 +1,321 @@
+
+:root {
+    --bg: #09090c;
+    --sidebar: #101014;
+    --panel: #15151b;
+    --border: #292932;
+    --red: #ed343e;
+    --text: #eeeeF2;
+    --muted: #858590;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: Inter, system-ui, sans-serif;
+}
+
+.app {
+    display: flex;
+    height: 100vh;
+}
+
+.sidebar {
+    width: 255px;
+    background: var(--sidebar);
+    border-right: 1px solid var(--border);
+    padding: 25px 18px;
+    display: flex;
+    flex-direction: column;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 40px;
+}
+
+.brand-icon, .doom-logo {
+    background: var(--red);
+    color: white;
+    font-weight: 900;
+    display: grid;
+    place-items: center;
+}
+
+.brand-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 10px;
+    font-size: 24px;
+}
+
+.brand h2 {
+    letter-spacing: 3px;
+}
+
+.brand small, .eyebrow {
+    color: var(--muted);
+    font-size: 10px;
+    letter-spacing: 2px;
+}
+
+.new-chat {
+    background: var(--red);
+    border: 0;
+    color: white;
+    padding: 13px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.nav-label {
+    color: var(--muted);
+    font-size: 10px;
+    letter-spacing: 2px;
+    margin: 35px 0 15px;
+}
+
+nav {
+    display: grid;
+    gap: 8px;
+}
+
+nav a {
+    color: var(--muted);
+    text-decoration: none;
+    padding: 13px;
+    border-radius: 7px;
+    font-size: 14px;
+}
+
+nav a:hover, nav a.active {
+    background: #242027;
+    color: white;
+}
+
+.sidebar-bottom {
+    margin-top: auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 10px;
+    letter-spacing: 1px;
+    color: var(--muted);
+}
+
+.status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #31c77b;
+    display: inline-block;
+}
+
+.main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.topbar {
+    height: 70px;
+    padding: 0 35px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+}
+
+.breadcrumb, .model {
+    color: var(--muted);
+}
+
+.model {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.chat-area {
+    flex: 1;
+    overflow-y: auto;
+    padding: 30px;
+    display: flex;
+    flex-direction: column;
+}
+
+.welcome {
+    max-width: 680px;
+    width: 100%;
+    margin: auto;
+    text-align: center;
+}
+
+.doom-logo {
+    width: 70px;
+    height: 70px;
+    margin: 0 auto 25px;
+    border-radius: 18px;
+    font-size: 40px;
+    box-shadow: 0 0 45px #ed343e30;
+}
+
+.eyebrow {
+    color: var(--red);
+}
+
+.welcome h1 {
+    font-size: 38px;
+    margin: 15px 0;
+}
+
+.subtitle {
+    color: var(--muted);
+    margin-bottom: 35px;
+}
+
+.suggestions {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+}
+
+.suggestions button {
+    text-align: left;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 18px;
+    border-radius: 9px;
+    cursor: pointer;
+}
+
+.suggestions button:hover {
+    border-color: var(--red);
+}
+
+.suggestions span {
+    display: block;
+    color: var(--red);
+    margin-bottom: 10px;
+}
+
+.messages {
+    max-width: 800px;
+    width: 100%;
+    margin: 0 auto;
+}
+
+.message {
+    margin-bottom: 24px;
+    padding: 16px 19px;
+    border-radius: 10px;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.user {
+    background: #21191d;
+    border: 1px solid #42262d;
+}
+
+.assistant {
+    background: var(--panel);
+    border: 1px solid var(--border);
+}
+
+.message strong {
+    color: var(--red);
+    display: block;
+    margin-bottom: 8px;
+}
+
+.input-area {
+    padding: 20px 30px;
+    text-align: center;
+}
+
+.input-box {
+    max-width: 800px;
+    margin: auto;
+    display: flex;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+}
+
+.input-box:focus-within {
+    border-color: var(--red);
+}
+
+textarea {
+    flex: 1;
+    background: transparent;
+    color: white;
+    border: none;
+    outline: none;
+    resize: none;
+    font: inherit;
+    padding: 10px;
+    max-height: 150px;
+}
+
+#sendButton {
+    background: var(--red);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    width: 42px;
+    height: 42px;
+    cursor: pointer;
+    font-size: 22px;
+}
+
+.input-area p {
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 12px;
+}
+
+@media(max-width: 700px) {
+    .sidebar {
+        width: 75px;
+        padding: 20px 10px;
+    }
+
+    .brand {
+        justify-content: center;
+    }
+
+    .brand div, .nav-label, nav a:not(.active),
+    .sidebar-bottom span, .new-chat {
+        display: none;
+    }
+
+    nav a {
+        font-size: 0;
+        text-align: center;
+    }
+
+    .suggestions {
+        grid-template-columns: 1fr;
+    }
+
+    .welcome h1 {
+        font-size: 28px;
+    }
+}
+

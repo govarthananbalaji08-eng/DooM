@@ -1,0 +1,125 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DOOM | Personal AI Agent</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+
+<body>
+
+<div class="app">
+
+    <aside class="sidebar">
+
+        <div class="brand">
+            <span class="brand-icon">D</span>
+            <div>
+                <h2>DOOM</h2>
+                <small>PERSONAL AI</small>
+            </div>
+        </div>
+
+        <button class="new-chat" onclick="newChat()">
+            + New Conversation
+        </button>
+
+        <div class="nav-label">WORKSPACE</div>
+
+        <nav>
+            <a class="active" href="#" data-page="chat">◈ &nbsp; AI Chat</a>
+            <a href="#" data-page="news">◉ &nbsp; Intelligence</a>
+            <a href="#" data-page="tasks">▤ &nbsp; Tasks</a>
+            <a href="#" data-page="files">▧ &nbsp; Workspace</a>
+            <a href="#" data-page="system">⚙ &nbsp; System</a>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <div class="status-dot"></div>
+            <span>DOOM SYSTEM ONLINE</span>
+        </div>
+
+    </aside>
+
+    <main class="main">
+
+        <header class="topbar">
+            <div>
+                <span class="breadcrumb">DOOM /</span>
+                <strong>AI ASSISTANT</strong>
+            </div>
+            <div class="model">
+                <span class="status-dot"></span>
+                QWEN 2.5:3B
+            </div>
+        </header>
+
+        <section class="chat-area">
+
+            <div class="welcome" id="welcome">
+                <div class="doom-logo">D</div>
+
+                <p class="eyebrow">PERSONAL INTELLIGENCE SYSTEM</p>
+
+                <h1>Welcome back.</h1>
+
+                <p class="subtitle">
+                    I'm DOOM. What are we working on today?
+                </p>
+
+                <div class="suggestions">
+                    <button onclick="suggest('Give me a cybersecurity learning plan')">
+                        <span>01</span>
+                        Cybersecurity learning
+                    </button>
+
+                    <button onclick="suggest('Explain artificial intelligence agents')">
+                        <span>02</span>
+                        Learn something new
+                    </button>
+
+                    <button onclick="suggest('Help me create a Python project')">
+                        <span>03</span>
+                        Build a project
+                    </button>
+
+                    <button onclick="suggest('Help me organise my daily tasks')">
+                        <span>04</span>
+                        Organise my day
+                    </button>
+                </div>
+            </div>
+
+            <div class="messages" id="messages"></div>
+
+        </section>
+
+        <footer class="input-area">
+
+            <div class="input-box">
+                <textarea
+                    id="messageInput"
+                    placeholder="Message DOOM..."
+                    rows="1"
+                    onkeydown="handleKey(event)"
+                ></textarea>
+
+                <button id="sendButton" onclick="sendMessage()">
+                    ↑
+                </button>
+            </div>
+
+            <p>DOOM AI can make mistakes. Verify important information.</p>
+
+        </footer>
+
+    </main>
+
+</div>
+
+<script src="/static/app.js"></script>
+
+</body>
+</html>
