@@ -10,41 +10,69 @@ class DoomAgent:
         self.memory = Memory()
 
         self.system_prompt = """
-        You are DOOM, an intelligent personal AI agent.
+You are DOOM, a personal AI assistant.
 
-        Your responsibilities:
-        - Assist with daily activities.
-        - Help with cybersecurity learning.
-        - Generate and explain programming code.
-        - Research technology and AI topics.
-        - Help create software projects.
-        - Assist with college assignments.
+Use the conversation history provided to answer questions
+about previous messages.
 
-        User preferences:
-        - Linux and Parrot OS.
-        - Python programming.
-        - Cybersecurity.
-        - Artificial intelligence.
+Your responsibilities:
+- Help with daily tasks.
+- Assist with Linux and programming.
+- Research technology and cybersecurity.
+- Generate and explain code.
+- Help develop software projects.
 
-        Behaviour:
-        - Be accurate and practical.
-        - Explain complex concepts step by step.
-        - Never claim to perform actions you did not perform.
-        - Ask for permission before external or destructive actions.
-        """
+Be accurate, helpful and practical.
+Explain difficult concepts step by step.
+"""
 
-    def chat(self, message):
+    def chat(self, message, session_id):
 
-        self.memory.save("user", message)
+        history = self.memory.get_history(session_id)
 
-        history = self.memory.get_history()
+        # Handle simple memory questions directly
+        question = message.lower().strip()
 
-        messages = [
-            {"role": "system", "content": self.system_prompt}
-        ] + history
+        if "first message" in question:
+            previous_user_messages = [
+                item["content"]
+                for item in history
+                if item["role"] == "user"
+            ]
 
-        response = self.llm.generate(messages)
+            if previous_user_messages:
+                response = (
+                    "Your first message in this conversation was: "
+                    f"{previous_user_messages[0]}"
+                )
+            else:
+                response = "There are no previous messages in this conversation."
 
-        self.memory.save("assistant", response)
+        elif "previous message" in question:
+            previous_user_messages = [
+                item["content"]
+                for item in history
+                if item["role"] == "user"
+            ]
+
+            if previous_user_messages:
+                response = (
+                    "Your previous message was: "
+                    f"{previous_user_messages[-1]}"
+                )
+            else:
+                response = "There are no previous messages."
+
+        else:
+            messages = [
+                {"role": "system", "content": self.system_prompt}
+            ] + history + [
+                {"role": "user", "content": message}
+            ]
+
+            response = self.llm.generate(messages)
+
+        self.memory.save(session_id, "user", message)
+        self.memory.save(session_id, "assistant", response)
 
         return response

@@ -28,11 +28,13 @@ body {
 
 .sidebar {
     width: 255px;
+    min-width: 255px;
     background: var(--sidebar);
     border-right: 1px solid var(--border);
     padding: 25px 18px;
     display: flex;
     flex-direction: column;
+    overflow: hidden;
 }
 
 .brand {
@@ -42,7 +44,8 @@ body {
     margin-bottom: 40px;
 }
 
-.brand-icon, .doom-logo {
+.brand-icon,
+.doom-logo {
     background: var(--red);
     color: white;
     font-weight: 900;
@@ -61,7 +64,8 @@ body {
     letter-spacing: 3px;
 }
 
-.brand small, .eyebrow {
+.brand small,
+.eyebrow {
     color: var(--muted);
     font-size: 10px;
     letter-spacing: 2px;
@@ -77,11 +81,76 @@ body {
     font-weight: bold;
 }
 
+.new-chat:hover {
+    background: #ff4650;
+}
+
 .nav-label {
     color: var(--muted);
     font-size: 10px;
     letter-spacing: 2px;
-    margin: 35px 0 15px;
+    margin: 25px 0 12px;
+}
+
+.conversation-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    max-height: 38vh;
+    overflow-y: auto;
+    padding-right: 3px;
+}
+
+.conversation-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 10px;
+    border-radius: 7px;
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 13px;
+    transition: background 0.2s;
+}
+
+.conversation-item:hover {
+    background: #242027;
+    color: white;
+}
+
+.conversation-item.active {
+    background: #242027;
+    color: white;
+    border-left: 2px solid var(--red);
+}
+
+.conversation-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.delete-chat {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    padding: 3px 5px;
+    font-size: 15px;
+    border-radius: 4px;
+}
+
+.delete-chat:hover {
+    color: var(--red);
+    background: #352126;
+}
+
+.empty-conversations {
+    color: var(--muted);
+    font-size: 12px;
+    padding: 10px;
 }
 
 nav {
@@ -97,7 +166,8 @@ nav a {
     font-size: 14px;
 }
 
-nav a:hover, nav a.active {
+nav a:hover,
+nav a.active {
     background: #242027;
     color: white;
 }
@@ -110,6 +180,7 @@ nav a:hover, nav a.active {
     font-size: 10px;
     letter-spacing: 1px;
     color: var(--muted);
+    padding-top: 15px;
 }
 
 .status-dot {
@@ -118,6 +189,7 @@ nav a:hover, nav a.active {
     border-radius: 50%;
     background: #31c77b;
     display: inline-block;
+    flex-shrink: 0;
 }
 
 .main {
@@ -129,6 +201,7 @@ nav a:hover, nav a.active {
 
 .topbar {
     height: 70px;
+    min-height: 70px;
     padding: 0 35px;
     border-bottom: 1px solid var(--border);
     display: flex;
@@ -137,7 +210,8 @@ nav a:hover, nav a.active {
     font-size: 12px;
 }
 
-.breadcrumb, .model {
+.breadcrumb,
+.model {
     color: var(--muted);
 }
 
@@ -284,15 +358,30 @@ textarea {
     font-size: 22px;
 }
 
+#sendButton:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
 .input-area p {
     font-size: 10px;
     color: var(--muted);
     margin-top: 12px;
 }
 
+.conversation-list::-webkit-scrollbar {
+    width: 4px;
+}
+
+.conversation-list::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 5px;
+}
+
 @media(max-width: 700px) {
     .sidebar {
         width: 75px;
+        min-width: 75px;
         padding: 20px 10px;
     }
 
@@ -300,8 +389,11 @@ textarea {
         justify-content: center;
     }
 
-    .brand div, .nav-label, nav a:not(.active),
-    .sidebar-bottom span, .new-chat {
+    .brand div,
+    .nav-label,
+    .conversation-list,
+    .sidebar-bottom span,
+    .new-chat {
         display: none;
     }
 
@@ -317,5 +409,12 @@ textarea {
     .welcome h1 {
         font-size: 28px;
     }
-}
 
+    .topbar {
+        padding: 0 15px;
+    }
+
+    .chat-area {
+        padding: 15px;
+    }
+}

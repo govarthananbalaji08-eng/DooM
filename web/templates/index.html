@@ -26,6 +26,12 @@
             + New Conversation
         </button>
 
+        <div class="nav-label">CONVERSATIONS</div>
+
+        <div class="conversation-list" id="conversationList">
+            <p class="empty-conversations">Loading conversations...</p>
+        </div>
+
         <div class="nav-label">WORKSPACE</div>
 
         <nav>
@@ -46,19 +52,23 @@
     <main class="main">
 
         <header class="topbar">
+
             <div>
                 <span class="breadcrumb">DOOM /</span>
                 <strong>AI ASSISTANT</strong>
             </div>
+
             <div class="model">
                 <span class="status-dot"></span>
                 QWEN 2.5:3B
             </div>
+
         </header>
 
         <section class="chat-area">
 
             <div class="welcome" id="welcome">
+
                 <div class="doom-logo">D</div>
 
                 <p class="eyebrow">PERSONAL INTELLIGENCE SYSTEM</p>
@@ -70,6 +80,7 @@
                 </p>
 
                 <div class="suggestions">
+
                     <button onclick="suggest('Give me a cybersecurity learning plan')">
                         <span>01</span>
                         Cybersecurity learning
@@ -89,7 +100,9 @@
                         <span>04</span>
                         Organise my day
                     </button>
+
                 </div>
+
             </div>
 
             <div class="messages" id="messages"></div>
@@ -99,6 +112,7 @@
         <footer class="input-area">
 
             <div class="input-box">
+
                 <textarea
                     id="messageInput"
                     placeholder="Message DOOM..."
@@ -109,6 +123,7 @@
                 <button id="sendButton" onclick="sendMessage()">
                     ↑
                 </button>
+
             </div>
 
             <p>DOOM AI can make mistakes. Verify important information.</p>
