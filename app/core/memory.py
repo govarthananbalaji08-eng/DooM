@@ -3,6 +3,7 @@ import sqlite3
 import uuid
 from pathlib import Path
 
+
 DB_PATH = (
     Path(__file__).resolve().parents[2]
     / "database"
@@ -112,16 +113,19 @@ class Memory:
                 VALUES (?, ?, ?)
             """, (session_id, role, content))
 
-            if role == "user":
-                session = conn.execute("""
-                    SELECT title FROM sessions WHERE id=?
-                """, (session_id,)).fetchone()
+    def update_session_title(self, session_id, title):
 
-                if session and session[0] == "New conversation":
-                    title = content.strip().replace("\n", " ")[:45]
-                    conn.execute("""
-                        UPDATE sessions SET title=? WHERE id=?
-                    """, (title or "New conversation", session_id))
+        if not title or not title.strip():
+            return False
+
+        with self.connect() as conn:
+            cursor = conn.execute("""
+                UPDATE sessions
+                SET title=?
+                WHERE id=? AND title='New conversation'
+            """, (title.strip(), session_id))
+
+            return cursor.rowcount > 0
 
     def get_history(self, session_id, limit=50):
         with self.connect() as conn:
