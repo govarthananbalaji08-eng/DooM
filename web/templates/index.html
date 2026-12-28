@@ -1,144 +1,55 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DOOM | Personal AI Agent</title>
-    <link rel="stylesheet" href="/static/vendor/github-dark.min.css">
-    <link rel="stylesheet" href="/static/style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DOOM</title>
+<link rel="stylesheet" href="/static/vendor/github-dark.min.css">
+<link rel="stylesheet" href="/static/style.css">
 </head>
-
 <body>
-
 <div class="app">
-
-    <aside class="sidebar">
-
-        <div class="brand">
-            <span class="brand-icon">⟁</span>
-            <div>
-                <h2>DOOM</h2>
-                <small>PERSONAL AI</small>
-            </div>
-        </div>
-
-        <button class="new-chat" onclick="newChat()">
-            + New Conversation
-        </button>
-
-        <div class="nav-label">CONVERSATIONS</div>
-
-        <div class="conversation-list" id="conversationList">
-            <p class="empty-conversations">Loading conversations...</p>
-        </div>
-
-        <div class="nav-label">WORKSPACE</div>
-
-        <nav>
-            <a class="active" href="#" data-page="chat">◈ &nbsp; AI Chat</a>
-            <a href="#" data-page="news">◉ &nbsp; Intelligence</a>
-            <a href="#" data-page="tasks">▤ &nbsp; Tasks</a>
-            <a href="#" data-page="files">▧ &nbsp; Workspace</a>
-            <a href="#" data-page="settings">⚙ &nbsp; Settings</a>
-        </nav>
-
-        <div class="sidebar-bottom">
-            <div class="status-dot"></div>
-            <span>DOOM SYSTEM ONLINE</span>
-        </div>
-
-    </aside>
-
-    <main class="main">
-
-        <header class="topbar">
-
-            <div>
-                <span class="breadcrumb">DOOM /</span>
-                <strong>AI ASSISTANT</strong>
-            </div>
-
-            <div class="model">
-                <span class="status-dot"></span>
-                QWEN 2.5:3B
-            </div>
-
-        </header>
-
-        <section class="chat-area">
-
-            <div class="welcome" id="welcome">
-
-                <div class="doom-logo">⟁</div>
-
-                <p class="eyebrow">PERSONAL INTELLIGENCE SYSTEM</p>
-
-                <h1>How can I help today?</h1>
-
-                <p class="subtitle">
-                    Your personal intelligence system. Ready when you are.
-                </p>
-
-                <div class="suggestions">
-
-                    <button onclick="suggest('Help me write a clear, friendly email')">
-                        <span>01</span>
-                        Write something
-                    </button>
-
-                    <button onclick="suggest('Help me plan my day and prioritise my tasks')">
-                        <span>02</span>
-                        Plan my day
-                    </button>
-
-                    <button onclick="suggest('Teach me a new topic in simple steps')">
-                        <span>03</span>
-                        Learn something
-                    </button>
-
-                    <button onclick="suggest('Help me brainstorm ideas for a project')">
-                        <span>04</span>
-                        Explore an idea
-                    </button>
-
-                </div>
-
-            </div>
-
-            <div class="messages" id="messages"></div>
-
-        </section>
-
-        <footer class="input-area">
-
-            <div class="input-box">
-
-                <textarea
-                    id="messageInput"
-                    placeholder="Message DOOM..."
-                    rows="1"
-                    onkeydown="handleKey(event)"
-                ></textarea>
-
-                <button id="sendButton" onclick="sendMessage()">
-                    ↑
-                </button>
-
-            </div>
-
-            <p>DOOM AI can make mistakes. Verify important information.</p>
-
-        </footer>
-
-    </main>
-
+  <aside class="sidebar">
+    <div class="brand">⟁ DOOM</div>
+    <button class="new-chat" onclick="newChat()">+ New chat</button>
+    <nav>
+      <a class="active" href="#" data-page="chat">AI Chat</a>
+      <a href="#" data-page="news">Intelligence</a>
+      <a href="#" data-page="tasks">Tasks</a>
+      <a href="#" data-page="files">Workspace</a>
+      <a href="#" data-page="settings">Settings</a>
+    </nav>
+    <div class="nav-label">Recents</div>
+    <div class="conversation-list" id="conversationList"></div>
+    <div class="status"><i></i> DOOM is running locally</div>
+  </aside>
+  <main class="main">
+    <header class="topbar">
+      <button class="toggle" aria-label="Toggle sidebar" onclick="document.querySelector('.app').classList.toggle('flip')">☰</button>
+      <span class="status"><i></i> Local, Qwen 2.5 3B</span>
+    </header>
+    <section class="chat-area">
+      <div class="welcome" id="welcome"><h1><span>⟁</span> How can I help today?</h1></div>
+      <div class="messages" id="messages"></div>
+    </section>
+    <footer class="input-area">
+      <div class="input-box">
+        <textarea id="messageInput" placeholder="Message DOOM" rows="1" onkeydown="handleKey(event)"></textarea>
+        <button id="sendButton" aria-label="Send" onclick="sendMessage()">↑</button>
+      </div>
+      <div class="suggestions">
+        <button onclick="suggest('Help me write a clear, friendly email')">Write</button>
+        <button onclick="suggest('Teach me a new topic in simple steps')">Learn</button>
+        <button onclick="suggest('Help me plan my day and prioritise my tasks')">Plan my day</button>
+        <button onclick="suggest('Help me brainstorm ideas for a project')">Brainstorm</button>
+      </div>
+      <p>DOOM can make mistakes. Check important information.</p>
+    </footer>
+  </main>
 </div>
-
 <script src="/static/vendor/marked.umd.js"></script>
 <script src="/static/vendor/purify.min.js"></script>
 <script src="/static/vendor/highlight.min.js"></script>
 <script src="/static/app.js"></script>
-
 </body>
 </html>

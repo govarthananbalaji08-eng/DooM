@@ -1,5 +1,6 @@
 """Clean, chat-first DOOM terminal interface."""
 
+import os
 import re
 from typing import Optional
 
@@ -10,7 +11,7 @@ from textual import work
 from textual.app import App, ComposeResult
 from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen
-from textual.widgets import Button, Footer, Input, RichLog, Select, Static
+from textual.widgets import Button, Input, RichLog, Select, Static
 
 from app.core.agent import DoomAgent
 
@@ -92,137 +93,25 @@ class DoomTUI(App):
     }
 
     CSS = """
-    Screen {
-        background: #080d18;
-        color: #e6edf7;
-    }
-
-    #topbar {
-        height: 3;
-        min-height: 3;
-        padding: 0 2;
-        background: #0d1728;
-        border-bottom: solid #26344b;
-        align: center middle;
-    }
-
-    #brand {
-        width: 1fr;
-        color: #ff465d;
-        text-style: bold;
-        content-align: left middle;
-    }
-
-    #module-select {
-        width: 25;
-        height: 3;
-        margin: 0 2;
-        background: #111c30;
-        border: round #344968;
-        color: #e6edf7;
-    }
-
-    #top-status {
-        width: 26;
-        content-align: right middle;
-        color: #8da9d8;
-    }
-
-    #main {
-        width: 100%;
-        height: 1fr;
-        padding: 1 3;
-    }
-
-    #welcome {
-        height: 9;
-        margin: 1 0;
-        padding: 1 2;
-        content-align: center middle;
-        text-align: center;
-        background: #0b1424;
-        border: round #263b5a;
-    }
-
-    #chat {
-        height: 1fr;
-        margin: 1 0;
-        padding: 1 2;
-        background: #0b1424;
-        border: round #263b5a;
-        scrollbar-color: #526b91;
-    }
-
-    #activity {
-        height: 1;
-        color: #8da9d8;
-        padding: 0 1;
-    }
-
-    #composer {
-        height: 3;
-        margin-top: 1;
-        padding: 0 1;
-        background: #101b2c;
-        border: round #526b91;
-        color: #e6edf7;
-    }
-
-    #composer:focus {
-        border: round #ff465d;
-    }
-
-    #composer:disabled {
-        opacity: 65%;
-    }
-
-    #hint {
-        height: 1;
-        margin-top: 1;
-        color: #718099;
-        content-align: center middle;
-    }
-
-    Select:focus {
-        border: round #ff465d;
-    }
-
-    Footer {
-        background: #0d1422;
-        color: #8493aa;
-    }
-
-    /* Compact terminal widths */
-    Screen.-normal #main {
-        padding: 1;
-    }
-
-    Screen.-normal #brand {
-        width: 1fr;
-    }
-
-    Screen.-normal #module-select {
-        width: 19;
-        margin: 0 1;
-    }
-
-    Screen.-normal #top-status {
-        display: none;
-    }
-
-    Screen.-normal #welcome {
-        height: 7;
-    }
-
-    /* Wide terminal widths */
-    Screen.-wide #main {
-        padding: 1 3;
-    }
-
-    /* Large terminal widths */
-    Screen.-very-wide #main {
-        padding: 1 8;
-    }
+    Screen { background: #1f222b; color: #d5d8e0; padding: 1 2 0 2; }
+    #topbar { height: 4; }
+    #logo { width: 13; }
+    #identity { width: 1fr; }
+    #module-select { width: 24; background: #2a2e39; }
+    #main { height: 1fr; }
+    #welcome { height: auto; border: round #a9a4e8; padding: 0 2; margin-top: 1; }
+    #chat { height: 1fr; margin-top: 1; background: #1f222b; scrollbar-size-vertical: 1; scrollbar-background: #1f222b; scrollbar-color: #3a3f4d; }
+    #spacer { height: 1fr; }
+    #hint { width: 100%; text-align: right; color: #8b91a3; }
+    #statusline { height: 2; border-top: solid #3a3f4d; color: #8b91a3; }
+    #activity { width: 1fr; }
+    #count { width: auto; }
+    #inputbar { height: 3; padding: 1 1; background: #2a2e39; }
+    #inputbar:focus-within { background: #333847; }
+    #prompt { width: 2; color: #ff5c70; }
+    #composer, #composer:focus { width: 1fr; height: 1; border: none; padding: 0; background: transparent; }
+    #composer:disabled { opacity: 60%; }
+    #footer { height: 3; margin-top: 1; }
     """
 
     BINDINGS = [
@@ -241,44 +130,56 @@ class DoomTUI(App):
 
     def compose(self) -> ComposeResult:
         with Horizontal(id="topbar"):
-            yield Static("◢ DOOM  [dim]PERSONAL INTELLIGENCE[/dim]", id="brand")
-            yield Select(
-                [
-                    ("AI Chat", "chat"),
-                    ("Intelligence", "intelligence"),
-                    ("Tasks", "tasks"),
-                    ("Workspace", "workspace"),
-                    ("Settings", "settings"),
-                ],
-                value="chat",
-                allow_blank=False,
-                prompt="Open module",
-                id="module-select",
-                compact=True,
+            yield Static(
+                "[#ff8a7a]    ▄█▄[/]\n[#ff6b6b]   ▄▀ ▀▄[/]\n"
+                "[#ff5c70]  ▄▀ ▲ ▀▄[/]\n[#c52849] ▀▀▀▀▀▀▀▀▀[/]",
+                id="logo",
             )
-            yield Static("● LOCAL · QWEN 2.5 3B", id="top-status")
-
+            with Vertical(id="identity"):
+                yield Static("[bold]DOOM[/] [#8b91a3]Personal assistant · dev/v0.3[/]", id="brand")
+                yield Static("[#31c77b]●[/] Running locally · Qwen 2.5 3B", id="top-status")
+                yield Select(
+                    [("AI Chat", "chat")] + [(title, key) for key, (title, _) in self.MODULES.items()],
+                    value="chat", allow_blank=False, id="module-select", compact=True,
+                )
         with Vertical(id="main"):
             yield Static(
-                "[bold #ff465d]◢ DOOM[/bold #ff465d]\n"
-                "[bold]How can I help today?[/bold]\n"
-                "[dim]Your personal intelligence system. Type /help for commands.[/dim]",
+                "[bold #a9a4e8]How can I help today?[/]\n"
+                "Type a message to start. A conversation is saved after your first send.\n"
+                "Commands: /new  /history  /open 1  /delete 1  /help  /exit",
                 id="welcome",
             )
             yield RichLog(id="chat", wrap=True, markup=False, highlight=False)
-            yield Static("", id="activity")
-            yield Input(
-                placeholder="Message DOOM...  (or type /help)",
-                id="composer",
-            )
-            yield Static("/new  ·  /history  ·  /open 1  ·  /delete 1  ·  /help", id="hint")
-        yield Footer()
+            yield Static("", id="spacer")
+            yield Static("/new  /history  /help", id="hint")
+            with Horizontal(id="statusline"):
+                yield Static("Enter to send", id="activity")
+                yield Static("", id="count")
+            with Horizontal(id="inputbar"):
+                yield Static(">", id="prompt")
+                yield Input(placeholder="Message DOOM, or type /help", id="composer")
+            yield Static("", id="footer")
 
     def on_mount(self) -> None:
         self.query_one("#chat", RichLog).display = False
-        self.query_one("#activity", Static).display = False
         self.query_one("#composer", Input).focus()
-        # Deliberately do not create a session here: this is an unsaved draft.
+        self.refresh_status()
+
+    def refresh_status(self) -> None:
+        # The chat log takes the free space once it is visible.
+        self.query_one("#spacer").display = not self.query_one("#chat").display
+        saved = len(self.agent.memory.list_sessions())
+        self.query_one("#count", Static).update(f"{saved} saved conversation(s)")
+        folder = os.getcwd().replace(os.path.expanduser("~"), "~", 1)
+        grid = Table.grid(expand=True, padding=(0, 2))
+        for justify in ("left", "left", "left", "right"):
+            grid.add_column(justify=justify, ratio=1, no_wrap=True, overflow="ellipsis")
+        grid.add_row(*(Text(t, style="#8b91a3") for t in ("mode", "workspace", "/model", "session")))
+        grid.add_row(
+            Text("[CHAT]", style="#a9a4e8"), Text(folder), Text("qwen2.5:3b"),
+            Text("saved" if self.session_id else "draft"),
+        )
+        self.query_one("#footer", Static).update(grid)
 
     def on_select_changed(self, event: Select.Changed) -> None:
         if event.select.id != "module-select":
@@ -291,6 +192,7 @@ class DoomTUI(App):
             return
 
         composer.disabled = True
+        self.call_after_refresh(self.refresh_status)
         self.query_one("#welcome", Static).display = False
         chat = self.query_one("#chat", RichLog)
         chat.clear()
@@ -306,6 +208,7 @@ class DoomTUI(App):
         if not self.session_id:
             welcome.display = True
             chat.display = False
+            self.refresh_status()
             return
 
         history = self.agent.memory.get_history(self.session_id)
@@ -318,8 +221,10 @@ class DoomTUI(App):
             else:
                 chat.write(Text("◢ DOOM", style="bold #ff465d"))
                 chat.write(Markdown(clean_markdown_response(item["content"])))
+        self.refresh_status()
 
     def show_history(self) -> None:
+        self.call_after_refresh(self.refresh_status)
         self.command_view_active = True
         sessions = self.agent.memory.list_sessions()
         welcome = self.query_one("#welcome", Static)
@@ -343,6 +248,7 @@ class DoomTUI(App):
         chat.write(Text("Open one with /open 1  ·  Delete one with /delete 1", style="dim"))
 
     def show_help(self) -> None:
+        self.call_after_refresh(self.refresh_status)
         self.command_view_active = True
         help_text = """# DOOM commands
 
@@ -447,6 +353,7 @@ A conversation is saved only after you send its first message. Typing and then l
         self.query_one("#activity", Static).update(
             "Conversation deleted." if deleted else "Conversation was not found."
         )
+        self.refresh_status()
         self.query_one("#activity", Static).display = True
         self.query_one("#composer", Input).focus()
 
@@ -457,6 +364,7 @@ A conversation is saved only after you send its first message. Typing and then l
         self.query_one("#welcome", Static).display = False
         chat = self.query_one("#chat", RichLog)
         chat.display = True
+        self.query_one("#spacer").display = False
         chat.write(Text("YOU", style="bold #8da9d8"))
         chat.write(Text(message))
 
@@ -483,6 +391,7 @@ A conversation is saved only after you send its first message. Typing and then l
         chat.write(Text("◢ DOOM", style="bold #ff465d"))
         chat.write(Markdown(clean_markdown_response(response)))
         self.finish_processing()
+        self.refresh_status()
 
     def display_error(self, error: str) -> None:
         chat = self.query_one("#chat", RichLog)
@@ -492,7 +401,7 @@ A conversation is saved only after you send its first message. Typing and then l
 
     def finish_processing(self) -> None:
         self.is_processing = False
-        self.query_one("#activity", Static).display = False
+        self.query_one("#activity", Static).update("Enter to send")
         composer = self.query_one("#composer", Input)
         composer.disabled = self.current_module != "chat"
         composer.focus()
