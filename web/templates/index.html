@@ -5,6 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>DOOM | Personal AI Agent</title>
+    <link rel="stylesheet" href="/static/vendor/github-dark.min.css">
     <link rel="stylesheet" href="/static/style.css">
 </head>
 
@@ -15,7 +16,7 @@
     <aside class="sidebar">
 
         <div class="brand">
-            <span class="brand-icon">D</span>
+            <span class="brand-icon">⟁</span>
             <div>
                 <h2>DOOM</h2>
                 <small>PERSONAL AI</small>
@@ -39,7 +40,7 @@
             <a href="#" data-page="news">◉ &nbsp; Intelligence</a>
             <a href="#" data-page="tasks">▤ &nbsp; Tasks</a>
             <a href="#" data-page="files">▧ &nbsp; Workspace</a>
-            <a href="#" data-page="system">⚙ &nbsp; System</a>
+            <a href="#" data-page="settings">⚙ &nbsp; Settings</a>
         </nav>
 
         <div class="sidebar-bottom">
@@ -69,36 +70,36 @@
 
             <div class="welcome" id="welcome">
 
-                <div class="doom-logo">D</div>
+                <div class="doom-logo">⟁</div>
 
                 <p class="eyebrow">PERSONAL INTELLIGENCE SYSTEM</p>
 
-                <h1>Welcome back.</h1>
+                <h1>How can I help today?</h1>
 
                 <p class="subtitle">
-                    I'm DOOM. What are we working on today?
+                    Your personal intelligence system. Ready when you are.
                 </p>
 
                 <div class="suggestions">
 
-                    <button onclick="suggest('Give me a cybersecurity learning plan')">
+                    <button onclick="suggest('Help me write a clear, friendly email')">
                         <span>01</span>
-                        Cybersecurity learning
+                        Write something
                     </button>
 
-                    <button onclick="suggest('Explain artificial intelligence agents')">
+                    <button onclick="suggest('Help me plan my day and prioritise my tasks')">
                         <span>02</span>
-                        Learn something new
+                        Plan my day
                     </button>
 
-                    <button onclick="suggest('Help me create a Python project')">
+                    <button onclick="suggest('Teach me a new topic in simple steps')">
                         <span>03</span>
-                        Build a project
+                        Learn something
                     </button>
 
-                    <button onclick="suggest('Help me organise my daily tasks')">
+                    <button onclick="suggest('Help me brainstorm ideas for a project')">
                         <span>04</span>
-                        Organise my day
+                        Explore an idea
                     </button>
 
                 </div>
@@ -134,6 +135,9 @@
 
 </div>
 
+<script src="/static/vendor/marked.umd.js"></script>
+<script src="/static/vendor/purify.min.js"></script>
+<script src="/static/vendor/highlight.min.js"></script>
 <script src="/static/app.js"></script>
 
 </body>

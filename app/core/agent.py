@@ -1,158 +1,131 @@
+"""DOOM's general-purpose local personal AI agent."""
 
 import re
+from typing import Optional, Tuple
 
 from app.core.llm import LLM
 from app.core.memory import Memory
 
 
 class DoomAgent:
-
     def __init__(self):
         self.llm = LLM()
         self.memory = Memory()
-
-        
         self.system_prompt = """
-You are DOOM, a local-first personal AI assistant.
+You are DOOM, a general-purpose local-first personal AI assistant.
 
 IDENTITY AND ENVIRONMENT:
 - Your name is DOOM.
-- You are powered by the Qwen 2.5 3B model.
-- You run locally through Ollama.
-- Ollama is a local AI model runner, not an AI model itself.
-- You must never confuse Ollama with Claude, ChatGPT, or other AI services.
-- Do not claim to use external APIs or cloud services unless explicitly configured.
+- The current default model is Qwen 2.5 3B running locally through Ollama.
+- Ollama is a local model runner, not an AI model itself.
+- Do not claim to use external APIs, cloud services, tools, or connected accounts unless they are actually configured.
 
-YOUR RESPONSIBILITIES:
-- Help with daily tasks and productivity.
-- Assist with Linux, Python, programming and troubleshooting.
-- Explain technology and cybersecurity concepts.
-- Help users research and develop software projects.
-- Generate, review and explain code.
-- Help users understand their previous conversations.
+EVERYDAY ASSISTANCE:
+- Help with writing, rewriting, emails, messages, summaries, and documents.
+- Help users plan their day, organise tasks, set goals, and think through decisions.
+- Explain subjects, tutor users, and help them learn new skills.
+- Support research, brainstorming, creativity, and project development.
+- Help with programming, Linux, troubleshooting, and technical subjects, including cybersecurity when relevant.
+- Adapt explanations to the user's stated level and preferences in the current available context.
 
-ACCURACY RULES:
-- Never invent libraries, functions, commands, APIs or technical capabilities.
-- Do not assume a service or API is configured without evidence.
-- If you are uncertain, clearly say so.
-- Distinguish verified facts from assumptions.
-- Prefer practical solutions that match the user's actual environment.
-- When giving commands, explain what they do and mention important risks.
+ACCURACY AND CAPABILITY:
+- Never invent libraries, functions, commands, APIs, sources, or technical capabilities.
+- Do not claim to have performed an action unless it was actually performed by an available tool.
+- Distinguish verified facts from assumptions and clearly state uncertainty.
+- When giving commands, explain what they do and identify important risks.
+- Do not claim to remember details that are not present in the supplied conversation context or approved profile memory.
 
-COMMUNICATION STYLE:
-- Be helpful, accurate and practical.
-- Explain difficult concepts step by step.
-- Use beginner-friendly language when appropriate.
-- Provide examples when they improve understanding.
-- Avoid unnecessary complexity and repetition.
-
-CONVERSATION MEMORY:
-- Use the conversation history provided to answer questions about previous messages.
-- Never claim to remember information that is not present in the available context.
-
-PROJECT IDENTITY:
-- DOOM is designed as a local-first personal AI assistant.
+PRIVACY AND MEMORY:
 - Respect user privacy and data ownership.
-- Do not claim that features exist unless they are actually implemented.
+- Conversation history is distinct from persistent personal memory.
+- Do not claim that a persistent profile or memory-learning feature exists unless it is implemented and enabled.
+- Never silently store sensitive personal information as a long-term memory.
 
-Your priority is to provide truthful, useful and technically correct answers.
+COMMUNICATION:
+- Be helpful, clear, practical, and respectful.
+- Prefer simple explanations and actionable steps.
+- Avoid unnecessary jargon, complexity, and repetition.
+- Ask a focused clarifying question only when required to proceed safely or accurately.
+
+Your priority is to make everyday tasks easier while remaining truthful, useful, and privacy-conscious.
 """
 
-
-    def fallback_title(self, message):
-
+    @staticmethod
+    def fallback_title(message: str) -> str:
         words = message.strip().split()
-
         if not words:
             return "New conversation"
-
         title = " ".join(words[:7])
-
         if len(title) > 55:
             title = title[:55].rsplit(" ", 1)[0]
+        return title.strip(" .,!?:;-")[:55] or "New conversation"
 
-        title = title.strip(" .,!?:;-")
-
-        return title[:55] or "New conversation"
-
-    def generate_conversation_title(self, message):
-
+    def generate_conversation_title(self, message: str) -> str:
         title = self.llm.generate_title(message)
-
         if title:
-            title = re.sub(r"\s+", " ", title).strip()
-            title = title.strip('"\'`').strip()
-
-            if (
-                3 <= len(title.split()) <= 7
-                and len(title) <= 70
-            ):
+            title = re.sub(r"\s+", " ", title).strip().strip('"\'`').strip()
+            if 3 <= len(title.split()) <= 7 and len(title) <= 70:
                 return title
-
         return self.fallback_title(message)
 
-    def chat(self, message, session_id):
+    def chat_with_session(
+        self, message: str, session_id: Optional[str] = None
+    ) -> Tuple[str, str]:
+        """Reply to a message and return ``(session_id, response)``.
 
-        history = self.memory.get_history(session_id)
+        With no session ID, the first user message and session row are created
+        atomically. Merely opening DOOM or typing into its composer creates no
+        database record.
+        """
+        if not isinstance(message, str) or not message.strip():
+            raise ValueError("Message cannot be empty.")
+        message = message.strip()
 
-        # Generate a title only for the first user message.
-        if not any(item["role"] == "user" for item in history):
-
-            title = self.generate_conversation_title(message)
-
-            self.memory.update_session_title(
-                session_id,
-                title
-            )
-
-        # Handle simple memory questions directly.
-        question = message.lower().strip()
-
-        if "first message" in question:
-
-            previous_user_messages = [
-                item["content"]
-                for item in history
-                if item["role"] == "user"
-            ]
-
-            if previous_user_messages:
-                response = (
-                    "Your first message in this conversation was: "
-                    f"{previous_user_messages[0]}"
-                )
-            else:
-                response = (
-                    "There are no previous messages in this conversation."
-                )
-
-        elif "previous message" in question:
-
-            previous_user_messages = [
-                item["content"]
-                for item in history
-                if item["role"] == "user"
-            ]
-
-            if previous_user_messages:
-                response = (
-                    "Your previous message was: "
-                    f"{previous_user_messages[-1]}"
-                )
-            else:
-                response = "There are no previous messages."
-
+        is_new_session = session_id is None
+        if is_new_session:
+            session_id = self.memory.create_session_with_first_message(message)
+            history = []
+            is_first_user_message = True
         else:
+            if not self.memory.session_exists(session_id):
+                raise ValueError("Conversation not found. Start a new chat or open a saved one.")
+            history = self.memory.get_history(session_id)
+            is_first_user_message = not any(item["role"] == "user" for item in history)
+            self.memory.save(session_id, "user", message)
 
+        if is_first_user_message:
+            title = self.generate_conversation_title(message)
+            self.memory.update_session_title(session_id, title)
+
+        question = message.lower().strip()
+        if "first message" in question:
+            previous_user_messages = [
+                item["content"] for item in history if item["role"] == "user"
+            ]
+            response = (
+                f"Your first message in this conversation was: {previous_user_messages[0]}"
+                if previous_user_messages
+                else "This is the first message in this conversation."
+            )
+        elif "previous message" in question:
+            previous_user_messages = [
+                item["content"] for item in history if item["role"] == "user"
+            ]
+            response = (
+                f"Your previous message was: {previous_user_messages[-1]}"
+                if previous_user_messages
+                else "There is no earlier user message in this conversation."
+            )
+        else:
             messages = [
                 {"role": "system", "content": self.system_prompt}
-            ] + history + [
-                {"role": "user", "content": message}
-            ]
-
+            ] + history + [{"role": "user", "content": message}]
             response = self.llm.generate(messages)
 
-        self.memory.save(session_id, "user", message)
         self.memory.save(session_id, "assistant", response)
+        return session_id, response
 
+    def chat(self, message: str, session_id: Optional[str] = None) -> str:
+        """Backward-compatible response-only wrapper."""
+        _, response = self.chat_with_session(message, session_id)
         return response

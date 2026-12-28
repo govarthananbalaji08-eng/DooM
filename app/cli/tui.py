@@ -1,323 +1,502 @@
-from textual.screen import ModalScreen
+"""Clean, chat-first DOOM terminal interface."""
+
+import re
+from typing import Optional
+
+from rich.markdown import Markdown
+from rich.table import Table
+from rich.text import Text
+from textual import work
 from textual.app import App, ComposeResult
 from textual.containers import Horizontal, Vertical
-from textual.widgets import Static, Input, Footer, RichLog, ListView, ListItem, Button
-from textual import work
+from textual.screen import ModalScreen
+from textual.widgets import Button, Footer, Input, RichLog, Select, Static
 
 from app.core.agent import DoomAgent
 
+
+def clean_markdown_response(content: str) -> str:
+    """Remove an unnecessary outer ```markdown fence without touching inner code."""
+    text = content.strip()
+    lines = text.splitlines()
+    if (
+        len(lines) >= 3
+        and re.fullmatch(r"```(?:markdown|md)\s*", lines[0].strip(), re.IGNORECASE)
+        and lines[-1].strip() == "```"
+    ):
+        return "\n".join(lines[1:-1]).strip()
+    return content
+
+
 class DeleteConfirmScreen(ModalScreen[bool]):
+    """Small confirmation dialog used by the /delete command."""
 
     CSS = """
     DeleteConfirmScreen {
         align: center middle;
+        background: $background 75%;
     }
 
     #delete-dialog {
-        width: 54;
+        width: 56;
         height: auto;
         padding: 1 2;
-        border: round #ff334f;
-        background: #101522;
+        border: round #ff465d;
+        background: #101827;
+    }
+
+    #delete-dialog Button {
+        width: 1fr;
+        margin: 1 1 0 0;
+    }
+
+    #confirm-delete {
+        background: #5f2638;
+        border: round #ff465d;
     }
     """
 
     def compose(self) -> ComposeResult:
         with Vertical(id="delete-dialog"):
             yield Static(
-                "[bold #ff334f]DELETE CONVERSATION?[/bold #ff334f]\n\n"
-                "This conversation and its messages will be deleted.\n"
+                "[bold #ff465d]DELETE CONVERSATION?[/bold #ff465d]\n\n"
+                "This removes the selected conversation and its messages.\n"
                 "This action cannot be undone."
             )
-
             with Horizontal():
-                yield Button("Cancel", id="cancel")
-                yield Button("Delete", id="confirm", variant="error")
+                yield Button("Cancel", id="cancel-delete")
+                yield Button("Delete", id="confirm-delete", variant="error")
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
-        self.dismiss(event.button.id == "confirm")
+        self.dismiss(event.button.id == "confirm-delete")
 
     def action_cancel(self) -> None:
         self.dismiss(False)
 
-    BINDINGS = [
-        ("escape", "cancel", "Cancel")
-    ]
-class DoomTUI(App):    
+    BINDINGS = [("escape", "cancel", "Cancel")]
+
+
+class DoomTUI(App):
     TITLE = "DOOM | Personal Intelligence"
-    
-    def on_button_pressed(self, event: Button.Pressed) -> None:
-
-        if event.button.id == "new-chat":
-           self.session_id = self.agent.memory.create_session()
-
-           chat = self.query_one("#chat", RichLog)
-           chat.clear()
-
-           self.query_one("#composer", Input).focus()
-
-           self.run_worker(
-               self.refresh_sessions(),
-               name="refresh-sessions"
-        ) 
-
-        elif event.button.id == "delete-chat":
-            if not self.session_id:
-                return
-
-            self.session_to_delete = self.session_id
-
-            self.push_screen(
-                DeleteConfirmScreen(),
-                self.handle_delete_confirmation
-        )
-    def handle_delete_confirmation(self, confirmed: bool) -> None:
-
-        session_id = self.session_to_delete
-        self.session_to_delete = None
-
-        if not confirmed or not session_id:
-            return
-
-        self.agent.memory.delete_session(session_id)
-
-        self.session_id = self.agent.memory.create_session()
-
-        self.query_one("#chat", RichLog).clear()
-        self.query_one("#composer", Input).focus()
-
-        self.run_worker(
-            self.refresh_sessions(),
-            name="refresh-sessions"
-    )    
-    def on_list_view_selected(self, event: ListView.Selected) -> None:
-        if not event.item.id or not event.item.id.startswith("session-"):
-            return
-
-        session_id = event.item.id.removeprefix("session-")
-        self.session_id = session_id
-
-        chat = self.query_one("#chat", RichLog)
-        chat.clear()
-
-        history = self.agent.memory.get_history(session_id)
-
-        for item in history:
-            if item["role"] == "user":
-                chat.write(f"[bold cyan]YOU[/bold cyan]  {item['content']}")
-            else:
-                chat.write(f"[bold red]DOOM[/bold red]  {item['content']}")
-    def __init__(self):
-        super().__init__()
-        self.agent = DoomAgent()
-        self.session_id = None
-        self.session_to_delete = None
-    async def on_mount(self) -> None:
-        self.session_id = self.agent.memory.create_session()
-        await self.refresh_sessions()
-
-    async def refresh_sessions(self) -> None:
-        conversation_list = self.query_one("#conversation-list", ListView)
-
-        await conversation_list.clear()
-
-        sessions = self.agent.memory.list_sessions()
-
-        items = [
-            ListItem(
-                Static(title),
-                id=f"session-{session_id}"
-        )
-        for session_id, title, _, _ in sessions[:8]
+    HORIZONTAL_BREAKPOINTS = [
+        (0, "-normal"),
+        (90, "-wide"),
+        (125, "-very-wide"),
     ]
 
-        await conversation_list.extend(items)    
+    MODULES = {
+        "intelligence": ("Intelligence", "Research and analysis tools will appear here."),
+        "tasks": ("Tasks", "Task planning and tracking will appear here."),
+        "workspace": ("Workspace", "Your project and file workspace will appear here."),
+        "settings": ("Settings", "DOOM preferences and privacy controls will appear here."),
+    }
+
     CSS = """
     Screen {
         background: #080d18;
-        color: #dce5f5;
+        color: #e6edf7;
     }
 
     #topbar {
+        height: 3;
+        min-height: 3;
+        padding: 0 2;
+        background: #0d1728;
+        border-bottom: solid #26344b;
+        align: center middle;
+    }
+
+    #brand {
         width: 1fr;
-        height: 5;
+        color: #ff465d;
+        text-style: bold;
+        content-align: left middle;
+    }
+
+    #module-select {
+        width: 25;
+        height: 3;
+        margin: 0 2;
         background: #111c30;
-        color: #e6edf7;
-        padding: 1 2;
         border: round #344968;
-        text-style: bold;
+        color: #e6edf7;
     }
-    #layout {
+
+    #top-status {
+        width: 26;
+        content-align: right middle;
+        color: #8da9d8;
+    }
+
+    #main {
+        width: 100%;
         height: 1fr;
-    }
-
-    #sidebar {
-        width: 24;
-        background: #0b1220;
-        border-right: solid #26344b;
-        padding: 1;
-    }
-
-    #sidebar-title {
-        color: #ff4545;
-        text-style: bold;
-        padding: 1;
-    }
-
-    #sidebar-info {
-        color: #8493aa;
-        padding: 1;
-    }
-
-    #workspace {
-        width: 1fr;
-        padding: 1 2;
+        padding: 1 3;
     }
 
     #welcome {
-        height: 8;
-        color: #dce5f5;
-        text-style: bold;
+        height: 9;
+        margin: 1 0;
+        padding: 1 2;
         content-align: center middle;
+        text-align: center;
         background: #0b1424;
         border: round #263b5a;
-        margin-bottom: 1;
     }
 
     #chat {
         height: 1fr;
-        border: round #344968;
-        padding: 2;
+        margin: 1 0;
+        padding: 1 2;
         background: #0b1424;
-        scrollbar-color: #344968;
-    }    
+        border: round #263b5a;
+        scrollbar-color: #526b91;
+    }
+
+    #activity {
+        height: 1;
+        color: #8da9d8;
+        padding: 0 1;
+    }
 
     #composer {
         height: 3;
         margin-top: 1;
-        border: round #526b91;
+        padding: 0 1;
         background: #101b2c;
-        padding: 0 1;
-    }    
-
-    #status {
-        height: 2;
-        color: #8493aa;
-        padding: 0 1;
+        border: round #526b91;
+        color: #e6edf7;
     }
 
-    Input {
-        border: none;
-        background: #101b2c;
+    #composer:focus {
+        border: round #ff465d;
+    }
+
+    #composer:disabled {
+        opacity: 65%;
+    }
+
+    #hint {
+        height: 1;
+        margin-top: 1;
+        color: #718099;
+        content-align: center middle;
+    }
+
+    Select:focus {
+        border: round #ff465d;
     }
 
     Footer {
         background: #0d1422;
         color: #8493aa;
     }
+
+    /* Compact terminal widths */
+    Screen.-normal #main {
+        padding: 1;
+    }
+
+    Screen.-normal #brand {
+        width: 1fr;
+    }
+
+    Screen.-normal #module-select {
+        width: 19;
+        margin: 0 1;
+    }
+
+    Screen.-normal #top-status {
+        display: none;
+    }
+
+    Screen.-normal #welcome {
+        height: 7;
+    }
+
+    /* Wide terminal widths */
+    Screen.-wide #main {
+        padding: 1 3;
+    }
+
+    /* Large terminal widths */
+    Screen.-very-wide #main {
+        padding: 1 8;
+    }
     """
 
     BINDINGS = [
         ("ctrl+c", "quit", "Exit DOOM"),
     ]
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.agent = DoomAgent()
+        # None means an unsaved draft; SQLite is touched only on first send.
+        self.session_id: Optional[str] = None
+        self.pending_delete_session_id: Optional[str] = None
+        self.current_module = "chat"
+        self.is_processing = False
+        self.command_view_active = False
+
     def compose(self) -> ComposeResult:
-        yield Static(
-        "[bold #ff334f]◢█ DOOM █◣[/bold #ff334f]  "
-        "[#8da9d8]PERSONAL INTELLIGENCE[/#8da9d8]   "
-        "[bold #6ee7b7]● SYSTEM ONLINE[/bold #6ee7b7]",
-        id="topbar"
-)
-        with Horizontal(id="layout"):
-            with Vertical(id="sidebar"):
-                yield Static(
-                    "◈  DOOM NAVIGATION",
-                    id="sidebar-title"
-                )
+        with Horizontal(id="topbar"):
+            yield Static("◢ DOOM  [dim]PERSONAL INTELLIGENCE[/dim]", id="brand")
+            yield Select(
+                [
+                    ("AI Chat", "chat"),
+                    ("Intelligence", "intelligence"),
+                    ("Tasks", "tasks"),
+                    ("Workspace", "workspace"),
+                    ("Settings", "settings"),
+                ],
+                value="chat",
+                allow_blank=False,
+                prompt="Open module",
+                id="module-select",
+                compact=True,
+            )
+            yield Static("● LOCAL · QWEN 2.5 3B", id="top-status")
 
-                yield Button("＋ NEW CONVERSATION", id="new-chat")
-                yield Static(
-                    "[#8da9d8]CONVERSATIONS[/#8da9d8]",
-                    id="sidebar-info"
-                )
-                yield ListView(id="conversation-list")
-                yield Button(
-                    "DELETE SELECTED",
-                    id="delete-chat",
-                    variant="error"
-                ) 
-                yield Static(
-                    "[#8da9d8]SYSTEM[/#8da9d8]\n\n"
-                    "  ◈  AI Chat\n"
-                    "  ◈  Intelligence\n"
-                    "  ◈  Tasks\n"
-                    "  ◈  Workspace\n"
-                    "  ◈  Settings",
-                    id="sidebar-nav"
-                )
-
-                        
-            with Vertical(id="workspace"):
-
-                yield Static(
-                    "\n"
-                    "[bold #ff334f]◢█ D O O M █◣[/bold #ff334f]\n"
-                    "[#8da9d8]YOUR PERSONAL INTELLIGENCE SYSTEM[/#8da9d8]\n"
-                    "[dim]Think. Build. Discover.[/dim]",
-                    id="welcome"
-                )
-
-                yield RichLog(
-                    id="chat",
-                    wrap=True,
-                    markup=True
-                )
-
-                yield Input(
-                    placeholder="Message DOOM... (Enter to send)",
-                    id="composer"
-                )
-
-                yield Static(
-                    "QWEN 2.5:3B  |  OLLAMA LOCAL  |  "
-                    "SPACE MINIMAL THEME",
-                    id="status"
-                )
-
+        with Vertical(id="main"):
+            yield Static(
+                "[bold #ff465d]◢ DOOM[/bold #ff465d]\n"
+                "[bold]How can I help today?[/bold]\n"
+                "[dim]Your personal intelligence system. Type /help for commands.[/dim]",
+                id="welcome",
+            )
+            yield RichLog(id="chat", wrap=True, markup=False, highlight=False)
+            yield Static("", id="activity")
+            yield Input(
+                placeholder="Message DOOM...  (or type /help)",
+                id="composer",
+            )
+            yield Static("/new  ·  /history  ·  /open 1  ·  /delete 1  ·  /help", id="hint")
         yield Footer()
+
+    def on_mount(self) -> None:
+        self.query_one("#chat", RichLog).display = False
+        self.query_one("#activity", Static).display = False
+        self.query_one("#composer", Input).focus()
+        # Deliberately do not create a session here: this is an unsaved draft.
+
+    def on_select_changed(self, event: Select.Changed) -> None:
+        if event.select.id != "module-select":
+            return
+        self.current_module = str(event.value)
+        composer = self.query_one("#composer", Input)
+        if self.current_module == "chat":
+            composer.disabled = self.is_processing
+            self.render_current_chat()
+            return
+
+        composer.disabled = True
+        self.query_one("#welcome", Static).display = False
+        chat = self.query_one("#chat", RichLog)
+        chat.clear()
+        chat.display = True
+        title, description = self.MODULES[self.current_module]
+        chat.write(Text(title.upper(), style="bold #ff465d"))
+        chat.write(Markdown(description + "\n\nReturn to **AI Chat** from the top menu to continue your conversation."))
+
+    def render_current_chat(self) -> None:
+        welcome = self.query_one("#welcome", Static)
+        chat = self.query_one("#chat", RichLog)
+        chat.clear()
+        if not self.session_id:
+            welcome.display = True
+            chat.display = False
+            return
+
+        history = self.agent.memory.get_history(self.session_id)
+        welcome.display = False
+        chat.display = True
+        for item in history:
+            if item["role"] == "user":
+                chat.write(Text("YOU", style="bold #8da9d8"))
+                chat.write(Text(item["content"]))
+            else:
+                chat.write(Text("◢ DOOM", style="bold #ff465d"))
+                chat.write(Markdown(clean_markdown_response(item["content"])))
+
+    def show_history(self) -> None:
+        self.command_view_active = True
+        sessions = self.agent.memory.list_sessions()
+        welcome = self.query_one("#welcome", Static)
+        chat = self.query_one("#chat", RichLog)
+        welcome.display = False
+        chat.display = True
+        chat.clear()
+
+        if not sessions:
+            chat.write(Text("NO SAVED CONVERSATIONS", style="bold #8da9d8"))
+            chat.write(Text("Your conversations will appear here after you send a message."))
+            return
+
+        table = Table(title="SAVED CONVERSATIONS", expand=True, border_style="#344968")
+        table.add_column("#", style="#ff465d", justify="right", width=4)
+        table.add_column("Conversation", style="#e6edf7")
+        table.add_column("Last activity", style="dim", width=22)
+        for index, (_, title, created_at, last_message) in enumerate(sessions, start=1):
+            table.add_row(str(index), title, str(last_message or created_at or "")[:19])
+        chat.write(table)
+        chat.write(Text("Open one with /open 1  ·  Delete one with /delete 1", style="dim"))
+
+    def show_help(self) -> None:
+        self.command_view_active = True
+        help_text = """# DOOM commands
+
+- `/new` — start a fresh, unsaved conversation draft.
+- `/history` — show saved conversations.
+- `/open 1` — open a conversation by its number in the history list.
+- `/delete 1` — delete a saved conversation after confirmation.
+- `/help` — show this help.
+- `/exit` or `/quit` — close DOOM.
+
+A conversation is saved only after you send its first message. Typing and then leaving a draft does not create a database entry."""
+        self.query_one("#welcome", Static).display = False
+        chat = self.query_one("#chat", RichLog)
+        chat.clear()
+        chat.display = True
+        chat.write(Markdown(help_text))
 
     def on_input_submitted(self, event: Input.Submitted) -> None:
         message = event.value.strip()
-
-        if not message:
+        if not message or self.is_processing:
             return
-
-        chat = self.query_one("#chat", RichLog)
-
-        chat.write(f"[bold cyan]YOU[/bold cyan]  {message}")
-        chat.write("[bold red]DOOM[/bold red]  [dim]Thinking...[/dim]")
-
         event.input.value = ""
 
+        if message.startswith("/"):
+            self.handle_command(message)
+            return
+        if self.current_module != "chat":
+            self.query_one("#activity", Static).update("Select AI Chat to send a message to DOOM.")
+            self.query_one("#activity", Static).display = True
+            return
+
+        self.submit_message(message)
+
+    def handle_command(self, command_text: str) -> None:
+        parts = command_text.strip().split(maxsplit=1)
+        command = parts[0].lower()
+        argument = parts[1].strip() if len(parts) > 1 else ""
+
+        if command in {"/exit", "/quit"}:
+            self.exit()
+        elif command == "/new":
+            self.session_id = None
+            self.command_view_active = False
+            self.render_current_chat()
+            self.query_one("#activity", Static).update("New temporary chat · not saved yet")
+            self.query_one("#activity", Static).display = True
+        elif command == "/history":
+            self.show_history()
+        elif command == "/help":
+            self.show_help()
+        elif command == "/open":
+            self.open_conversation(argument)
+        elif command == "/delete":
+            self.confirm_delete_conversation(argument)
+        else:
+            self.query_one("#activity", Static).update(f"Unknown command: {command}. Type /help for available commands.")
+            self.query_one("#activity", Static).display = True
+
+    def open_conversation(self, argument: str) -> None:
+        try:
+            index = int(argument) - 1
+            sessions = self.agent.memory.list_sessions()
+            if index < 0 or index >= len(sessions):
+                raise IndexError
+        except (ValueError, IndexError):
+            self.query_one("#activity", Static).update("Use /history, then /open 1 (enter a valid conversation number).")
+            self.query_one("#activity", Static).display = True
+            return
+
+        self.session_id = sessions[index][0]
+        self.command_view_active = False
+        self.render_current_chat()
+        self.query_one("#activity", Static).update(f"Opened: {sessions[index][1]}")
+        self.query_one("#activity", Static).display = True
+        self.query_one("#composer", Input).focus()
+
+    def confirm_delete_conversation(self, argument: str) -> None:
+        try:
+            index = int(argument) - 1
+            sessions = self.agent.memory.list_sessions()
+            if index < 0 or index >= len(sessions):
+                raise IndexError
+        except (ValueError, IndexError):
+            self.query_one("#activity", Static).update("Use /history, then /delete 1 (enter a valid conversation number).")
+            self.query_one("#activity", Static).display = True
+            return
+
+        self.pending_delete_session_id = sessions[index][0]
+        self.push_screen(DeleteConfirmScreen(), self.handle_delete_confirmation)
+
+    def handle_delete_confirmation(self, confirmed: bool) -> None:
+        session_id = self.pending_delete_session_id
+        self.pending_delete_session_id = None
+        if not confirmed or not session_id:
+            self.query_one("#composer", Input).focus()
+            return
+
+        deleted = self.agent.memory.delete_session(session_id)
+        if deleted and self.session_id == session_id:
+            self.session_id = None
+            self.render_current_chat()
+        self.query_one("#activity", Static).update(
+            "Conversation deleted." if deleted else "Conversation was not found."
+        )
+        self.query_one("#activity", Static).display = True
+        self.query_one("#composer", Input).focus()
+
+    def submit_message(self, message: str) -> None:
+        if self.command_view_active:
+            self.render_current_chat()
+            self.command_view_active = False
+        self.query_one("#welcome", Static).display = False
+        chat = self.query_one("#chat", RichLog)
+        chat.display = True
+        chat.write(Text("YOU", style="bold #8da9d8"))
+        chat.write(Text(message))
+
+        self.is_processing = True
+        composer = self.query_one("#composer", Input)
+        composer.disabled = True
+        activity = self.query_one("#activity", Static)
+        activity.update("DOOM is thinking...")
+        activity.display = True
         self.process_message(message, self.session_id)
 
-
-    @work(thread=True)
-    def process_message(self, message: str, session_id: str) -> None:
+    @work(thread=True, group="chat", exclusive=True)
+    def process_message(self, message: str, session_id: Optional[str]) -> None:
         try:
-            response = self.agent.chat(message, session_id)
-        except Exception as exc:
-            response = f"DOOM encountered an error: {exc}"
+            actual_session_id, response = self.agent.chat_with_session(message, session_id)
+        except Exception as error:  # Keep the UI responsive and report the failure.
+            self.call_from_thread(self.display_error, str(error))
+            return
+        self.call_from_thread(self.display_response, response, actual_session_id)
 
-        self.call_from_thread(self.display_response, response)
-
-
-    def display_response(self, response: str) -> None:
+    def display_response(self, response: str, session_id: str) -> None:
+        self.session_id = session_id
         chat = self.query_one("#chat", RichLog)
-        chat.write(f"[bold red]DOOM[/bold red]  {response}")
+        chat.write(Text("◢ DOOM", style="bold #ff465d"))
+        chat.write(Markdown(clean_markdown_response(response)))
+        self.finish_processing()
 
-        self.run_worker(
-            self.refresh_sessions(),
-            name="refresh-sessions"
-    )
+    def display_error(self, error: str) -> None:
+        chat = self.query_one("#chat", RichLog)
+        chat.write(Text("DOOM could not complete that request.", style="bold #ff8796"))
+        chat.write(Text(error, style="dim"))
+        self.finish_processing()
+
+    def finish_processing(self) -> None:
+        self.is_processing = False
+        self.query_one("#activity", Static).display = False
+        composer = self.query_one("#composer", Input)
+        composer.disabled = self.current_module != "chat"
+        composer.focus()
+
+
 if __name__ == "__main__":
     DoomTUI().run()
