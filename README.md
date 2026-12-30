@@ -255,3 +255,17 @@ python -m uvicorn app.api.server:app --host 127.0.0.1 --port 8000 --reload
 ## Project status
 
 DOOM is an actively developed local-first personal AI assistant. Current work focuses on making installation and everyday use straightforward, improving the CLI and web experience, and keeping conversations shared between both interfaces. See the GitHub development branch for the latest code and changes.
+## Product Architecture
+
+DOOM is an agent-first, multi-interface Personal AI Platform.
+AI Chat is one module; the Personal Agent Core coordinates
+intelligence, memory, knowledge, tools and user permissions.
+
+Read our official architecture document:
+
+- [Read Product Architecture v1.0](docs/architecture/DOOM_Product_Architecture_v1.0.md)
+- [Download Product Architecture v1.0 (DOCX)](docs/architecture/DOOM_Product_Architecture_v1.0.docx)
+
+The architecture defines DOOM's product vision, system design,
+model providers, online intelligence, privacy, security,
+personal memory, agent execution and development roadmap.
