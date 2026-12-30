@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Sequence
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
-APP_VERSION = "0.3.0"
+APP_VERSION = "0.4.0"
 OLLAMA_TAGS_URL = "http://127.0.0.1:11434/api/tags"
 DEFAULT_MODEL = "qwen2.5:3b"
 REQUIRED_MODULES = {

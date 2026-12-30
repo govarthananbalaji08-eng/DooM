@@ -26,12 +26,78 @@
   <main class="main">
     <header class="topbar">
       <button class="toggle" aria-label="Toggle sidebar" onclick="document.querySelector('.app').classList.toggle('flip')">☰</button>
-      <span class="status"><i></i> Local, Qwen 2.5 3B</span>
+      <span class="status" id="modelStatus"><i></i><span id="modelStatusText">Local model manager</span></span>
     </header>
     <section class="chat-area">
       <div class="welcome" id="welcome"><h1><span>⟁</span> How can I help today?</h1></div>
       <div class="messages" id="messages"></div>
     </section>
+    <section class="settings-page" id="settingsPage" hidden>
+      <div class="settings-heading">
+        <div>
+          <p class="settings-eyebrow">DOOM CONFIGURATION</p>
+          <h1>Model Manager</h1>
+          <p>Choose how DOOM selects local AI models.</p>
+        </div>
+        <button class="settings-secondary" onclick="loadModelSettings()">Refresh</button>
+      </div>
+
+      <div class="settings-grid">
+        <section class="setting-card">
+          <h2>Model selection</h2>
+          <p class="setting-description">Control which local model handles your requests.</p>
+
+          <label for="modelMode">Selection mode</label>
+          <select id="modelMode" onchange="toggleManualModel()">
+            <option value="auto">Automatic — choose by task</option>
+            <option value="manual">Manual — use one selected model</option>
+          </select>
+
+          <label for="defaultModel">Default model</label>
+          <select id="defaultModel"></select>
+
+          <div id="manualModelRow" hidden>
+            <label for="manualModel">Manual model</label>
+            <select id="manualModel"></select>
+          </div>
+
+          <div class="settings-divider"></div>
+
+          <h2>Task routing</h2>
+          <p class="setting-description">Choose a model for each task type.</p>
+
+          <label for="generalModel">General assistance</label>
+          <select id="generalModel"></select>
+
+          <label for="codingModel">Coding and development</label>
+          <select id="codingModel"></select>
+
+          <button class="settings-primary" id="saveModelsButton"
+                  onclick="saveModelSettings()">Save model settings</button>
+          <p class="settings-notice" id="modelSettingsNotice" role="status"
+             aria-live="polite"></p>
+        </section>
+
+        <section class="setting-card">
+          <h2>Chat models</h2>
+          <p class="setting-description">Models available for general conversations and coding.</p>
+          <ul class="model-list" id="installedModelList"></ul>
+
+          <div class="settings-divider"></div>
+
+          <h2>Embedding models</h2>
+          <p class="setting-description">Models reserved for document embeddings and future Hybrid RAG.</p>
+          <ul class="model-list" id="embeddingModelList"></ul>
+
+          <div class="settings-divider"></div>
+
+          <h2>Models in memory</h2>
+          <p class="setting-description">Unload a model to release memory when it is no longer needed.</p>
+          <ul class="model-list" id="activeModelList"></ul>
+        </section>
+      </div>
+    </section>
+
     <footer class="input-area">
       <div class="input-box">
         <textarea id="messageInput" placeholder="Message DOOM" rows="1" onkeydown="handleKey(event)"></textarea>

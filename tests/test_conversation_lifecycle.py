@@ -11,8 +11,9 @@ class FakeLLM:
     def generate_title(self, message):
         return "Everyday Assistant Test"
 
-    def generate(self, messages):
-        return "# DOOM response\n\n- First point\n- Second point"
+    def generate(self, messages, task="general"):
+        self.last_task = task
+        return "# DOOM response\\n\\n- First point\\n- Second point"
 
 
 class ConversationLifecycleTests(unittest.TestCase):
@@ -27,6 +28,16 @@ class ConversationLifecycleTests(unittest.TestCase):
     def tearDown(self):
         self.path_patcher.stop()
         self.temp_dir.cleanup()
+
+    def test_coding_message_passes_coding_task(self):
+        self.agent.chat_with_session(
+            "Write a Python script to rename files"
+        )
+        self.assertEqual(self.agent.llm.last_task, "coding")
+
+    def test_everyday_message_passes_general_task(self):
+        self.agent.chat_with_session("Help me plan my day")
+        self.assertEqual(self.agent.llm.last_task, "general")
 
     def test_empty_database_has_no_conversations(self):
         self.assertEqual(self.agent.memory.list_sessions(), [])

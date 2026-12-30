@@ -68,6 +68,56 @@ Your priority is to make everyday tasks easier while remaining truthful, useful,
                 return title
         return self.fallback_title(message)
 
+    @staticmethod
+    def detect_task(message: str) -> str:
+        """Classify clear coding requests for specialist model routing."""
+        text = message.casefold()
+
+        coding_phrases = (
+            "write code",
+            "generate code",
+            "write a function",
+            "create a function",
+            "write a script",
+            "python script",
+            "bash script",
+            "javascript",
+            "typescript",
+            "sql query",
+            "code snippet",
+            "source code",
+            "this code",
+            "that code",
+            "debug",
+            "debugging",
+            "refactor",
+            "unit test",
+            "syntax error",
+            "compiler error",
+            "stack trace",
+            "traceback",
+            "programming",
+        )
+
+        if any(phrase in text for phrase in coding_phrases):
+            return "coding"
+
+        code_pattern = re.compile(
+            r"(?m)^\s*(?:"
+            r"def\s+\w+\s*\("
+            r"|class\s+\w+"
+            r"|import\s+\w+"
+            r"|from\s+\S+\s+import\s+"
+            r"|const\s+\w+\s*="
+            r"|function\s+\w+\s*\("
+            r")"
+        )
+
+        if "```" in message or code_pattern.search(message):
+            return "coding"
+
+        return "general"
+
     def chat_with_session(
         self, message: str, session_id: Optional[str] = None
     ) -> Tuple[str, str]:
@@ -120,7 +170,8 @@ Your priority is to make everyday tasks easier while remaining truthful, useful,
             messages = [
                 {"role": "system", "content": self.system_prompt}
             ] + history + [{"role": "user", "content": message}]
-            response = self.llm.generate(messages)
+            task = self.detect_task(message)
+            response = self.llm.generate(messages, task=task)
 
         self.memory.save(session_id, "assistant", response)
         return session_id, response

@@ -1,39 +1,60 @@
+"""Ollama LLM client with DOOM model management."""
 
 import requests
 
+from app.core.model_manager import ModelManager, ModelManagerError
+
 
 class LLM:
-
-    def __init__(self, model="qwen2.5:3b"):
+    def __init__(
+        self,
+        model=None,
+        model_manager=None,
+    ):
+        self.model_manager = model_manager or ModelManager()
         self.model = model
         self.url = "http://localhost:11434/api/chat"
 
-    def generate(self, messages):
-
-        payload = {
-            "model": self.model,
-            "messages": messages,
-            "stream": False
-        }
-
+    def generate(self, messages, task="general"):
         try:
-            response = requests.post(
-                self.url,
-                json=payload,
-                timeout=180
-            )
+            if self.model:
+                selected_model = self.model
+            else:
+                selected_model = (
+                    self.model_manager.resolve_available_model(task)
+                )
 
-            response.raise_for_status()
+            payload = {
+                "model": selected_model,
+                "messages": messages,
+                "stream": False,
+            }
 
-            result = response.json()
+            # Hold the switching lock throughout inference.
+            with self.model_manager.using_model(selected_model):
+                response = requests.post(
+                    self.url,
+                    json=payload,
+                    timeout=180,
+                )
 
-            return result["message"]["content"]
+                response.raise_for_status()
+                result = response.json()
 
-        except requests.RequestException as error:
+                return result["message"]["content"]
+
+        except ModelManagerError as error:
+            return f"DOOM model error: {error}"
+
+        except (
+            requests.RequestException,
+            KeyError,
+            TypeError,
+            ValueError,
+        ) as error:
             return f"DOOM connection error: {error}"
 
     def generate_title(self, message):
-
         messages = [
             {
                 "role": "system",
@@ -43,32 +64,18 @@ class LLM:
                     "Use 3 to 7 words. "
                     "Return only the title, without quotes "
                     "or explanations."
-                )
+                ),
             },
             {
                 "role": "user",
-                "content": message
-            }
+                "content": message,
+            },
         ]
 
         try:
-            response = requests.post(
-                self.url,
-                json={
-                    "model": self.model,
-                    "messages": messages,
-                    "stream": False
-                },
-                timeout=60
-            )
+            title = self.generate(messages, task="general").strip()
 
-            response.raise_for_status()
-
-            result = response.json()
-
-            title = result["message"]["content"].strip()
-
-            if title.lower().startswith("doom connection error"):
+            if title.lower().startswith("doom "):
                 return None
 
             title = title.strip('"\'`').strip()
@@ -78,10 +85,5 @@ class LLM:
 
             return title
 
-        except (
-            requests.RequestException,
-            KeyError,
-            TypeError,
-            ValueError
-        ):
+        except (AttributeError, TypeError, ValueError):
             return None

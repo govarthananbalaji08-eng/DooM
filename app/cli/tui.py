@@ -14,6 +14,7 @@ from textual.screen import ModalScreen
 from textual.widgets import Button, Input, RichLog, Select, Static
 
 from app.core.agent import DoomAgent
+from app.core.model_manager import ModelManagerError
 
 
 def clean_markdown_response(content: str) -> str:
@@ -136,7 +137,7 @@ class DoomTUI(App):
                 id="logo",
             )
             with Vertical(id="identity"):
-                yield Static("[bold]DOOM[/] [#8b91a3]Personal assistant · dev/v0.3[/]", id="brand")
+                yield Static("[bold]DOOM[/] [#8b91a3]Personal assistant · dev/v0.4[/]", id="brand")
                 yield Static("[#31c77b]●[/] Running locally · Qwen 2.5 3B", id="top-status")
                 yield Select(
                     [("AI Chat", "chat")] + [(title, key) for key, (title, _) in self.MODULES.items()],
@@ -175,11 +176,201 @@ class DoomTUI(App):
         for justify in ("left", "left", "left", "right"):
             grid.add_column(justify=justify, ratio=1, no_wrap=True, overflow="ellipsis")
         grid.add_row(*(Text(t, style="#8b91a3") for t in ("mode", "workspace", "/model", "session")))
+        manager_config = self.agent.llm.model_manager.config
+        self.query_one("#top-status", Static).update(
+            f"[#31c77b]●[/] Running locally · "
+            f"{manager_config['mode']} · {manager_config['default_model']}"
+        )
         grid.add_row(
-            Text("[CHAT]", style="#a9a4e8"), Text(folder), Text("qwen2.5:3b"),
+            Text("[CHAT]", style="#a9a4e8"),
+            Text(folder),
+            Text(self.agent.llm.model_manager.config["default_model"]),
             Text("saved" if self.session_id else "draft"),
         )
         self.query_one("#footer", Static).update(grid)
+
+    def show_model_settings(self, notice: Optional[str] = None) -> None:
+        """Display shared Ollama model settings in the CLI."""
+        chat = self.query_one("#chat", RichLog)
+        self.query_one("#welcome", Static).display = False
+        chat.clear()
+        chat.display = True
+        self.command_view_active = True
+
+        chat.write(Text("MODEL MANAGER", style="bold #ff465d"))
+
+        manager = self.agent.llm.model_manager
+        manager.reload_config()
+        config = manager.config
+
+        chat.write(Text(f"Selection mode: {config['mode']}"))
+        chat.write(Text(f"Default model: {config['default_model']}"))
+        chat.write(Text(
+            f"Manual model: {config['manual_model'] or 'Not configured'}"
+        ))
+
+        try:
+            chat_models = manager.chat_model_names()
+            embedding_models = manager.embedding_model_names()
+
+            table = Table(title="TASK ROUTING", expand=True)
+            table.add_column("Task", style="#a9a4e8")
+            table.add_column("Configured model")
+            table.add_column("Selected model")
+
+            for task in ("general", "coding"):
+                configured = config["task_models"].get(
+                    task, config["default_model"]
+                )
+                try:
+                    selected = manager.resolve_available_model(task)
+                except ModelManagerError:
+                    selected = "Unavailable"
+
+                table.add_row(task.capitalize(), configured, selected)
+
+            chat.write(table)
+
+            chat.write(Text("CHAT MODELS", style="bold #a9a4e8"))
+            if chat_models:
+                for name in chat_models:
+                    chat.write(Text(f"  • {name}"))
+            else:
+                chat.write(Text("  No chat-capable models found."))
+
+            chat.write(Text("EMBEDDING MODELS", style="bold #a9a4e8"))
+            if embedding_models:
+                for name in embedding_models:
+                    chat.write(Text(f"  • {name}"))
+            else:
+                chat.write(Text("  No embedding models found."))
+
+            active = manager.list_active_models()
+            chat.write(Text("ACTIVE MODELS", style="bold #a9a4e8"))
+            if active:
+                for item in active:
+                    name = item.get("name") or item.get("model") or "Unknown"
+                    chat.write(Text(f"  • {name}"))
+            else:
+                chat.write(Text("  No models currently loaded."))
+
+        except ModelManagerError as error:
+            chat.write(Text(f"Model service error: {error}", style="#ff8796"))
+
+        if notice:
+            chat.write(Text(notice, style="#31c77b"))
+
+        chat.write(Text(
+            "MODEL COMMANDS\n"
+            "/model list\n"
+            "/model mode auto\n"
+            "/model mode manual\n"
+            "/model use MODEL\n"
+            "/model default MODEL\n"
+            "/model task general MODEL\n"
+            "/model task coding MODEL\n"
+            "/model unload ACTIVE_MODEL",
+            style="dim",
+        ))
+        self.refresh_status()
+
+    def handle_model_command(self, argument: str) -> None:
+        """Manage chat models and active models from the CLI."""
+        manager = self.agent.llm.model_manager
+        manager.reload_config()
+        parts = argument.split(maxsplit=1)
+        action = parts[0].lower() if parts else ""
+        value = parts[1].strip() if len(parts) > 1 else ""
+
+        if not action or action == "list":
+            self.show_model_settings()
+            return
+
+        try:
+            chat_models = manager.chat_model_names()
+
+            if action == "mode":
+                if value not in {"auto", "manual"}:
+                    raise ValueError(
+                        "Use /model mode auto or /model mode manual."
+                    )
+
+                if value == "manual":
+                    selected = manager.config.get("manual_model")
+                    if not selected or selected not in chat_models:
+                        raise ValueError(
+                            "First choose an installed chat model using "
+                            "/model use MODEL."
+                        )
+
+                manager.set_mode(value)
+                notice = f"Selection mode changed to {value}."
+
+            elif action == "use":
+                if value not in chat_models:
+                    raise ValueError(
+                        f"'{value}' is not an installed chat-capable model."
+                    )
+
+                manager.set_manual_model(value)
+                manager.set_mode("manual")
+                notice = f"Manual model selected: {value}."
+
+            elif action == "default":
+                if value not in chat_models:
+                    raise ValueError(
+                        f"'{value}' is not an installed chat-capable model."
+                    )
+
+                manager.set_default_model(value)
+                notice = f"Default model changed to {value}."
+
+            elif action == "task":
+                task_parts = value.split(maxsplit=1)
+                if len(task_parts) != 2:
+                    raise ValueError(
+                        "Use /model task general MODEL or "
+                        "/model task coding MODEL."
+                    )
+
+                task, model_name = task_parts
+
+                if task not in {"general", "coding"}:
+                    raise ValueError(
+                        "Supported tasks: general and coding."
+                    )
+
+                if model_name not in chat_models:
+                    raise ValueError(
+                        f"'{model_name}' is not an installed chat model."
+                    )
+
+                manager.set_task_model(task, model_name)
+                notice = f"{task.capitalize()} model changed to {model_name}."
+
+            elif action == "unload":
+                active_names = {
+                    item.get("name") or item.get("model")
+                    for item in manager.list_active_models()
+                }
+
+                if value not in active_names:
+                    raise ValueError(
+                        f"Model '{value}' is not currently active."
+                    )
+
+                manager.unload_model(value)
+                notice = f"Unloaded {value} from memory."
+
+            else:
+                raise ValueError(
+                    "Unknown model command. Use /model to see help."
+                )
+
+            self.show_model_settings(notice)
+
+        except (ModelManagerError, ValueError) as error:
+            self.show_model_settings(f"Error: {error}")
 
     def on_select_changed(self, event: Select.Changed) -> None:
         if event.select.id != "module-select":
@@ -192,6 +383,9 @@ class DoomTUI(App):
             return
 
         composer.disabled = True
+        if self.current_module == "settings":
+            self.show_model_settings()
+            return
         self.call_after_refresh(self.refresh_status)
         self.query_one("#welcome", Static).display = False
         chat = self.query_one("#chat", RichLog)
@@ -256,7 +450,7 @@ class DoomTUI(App):
 - `/history` — show saved conversations.
 - `/open 1` — open a conversation by its number in the history list.
 - `/delete 1` — delete a saved conversation after confirmation.
-- `/help` — show this help.
+- `/model` — show and manage installed AI models.\n- `/help` — show this help.
 - `/exit` or `/quit` — close DOOM.
 
 A conversation is saved only after you send its first message. Typing and then leaving a draft does not create a database entry."""
@@ -303,6 +497,8 @@ A conversation is saved only after you send its first message. Typing and then l
             self.open_conversation(argument)
         elif command == "/delete":
             self.confirm_delete_conversation(argument)
+        elif command == "/model":
+            self.handle_model_command(argument)
         else:
             self.query_one("#activity", Static).update(f"Unknown command: {command}. Type /help for available commands.")
             self.query_one("#activity", Static).display = True

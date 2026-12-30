@@ -291,15 +291,233 @@ async function initializeDashboard() {
     input.focus();
 }
 
-// Workspace navigation remains visible; non-chat modules are clearly marked as planned.
+
+function showModelNotice(message, isError = false) {
+    const notice = document.getElementById("modelSettingsNotice");
+    notice.textContent = message;
+    notice.classList.toggle("error", isError);
+}
+
+function fillModelSelect(selectId, models, preferred) {
+    const select = document.getElementById(selectId);
+    select.replaceChildren();
+
+    if (!models.length) {
+        const option = document.createElement("option");
+        option.value = "";
+        option.textContent = "No installed models";
+        select.appendChild(option);
+        return "";
+    }
+
+    models.forEach(name => {
+        const option = document.createElement("option");
+        option.value = name;
+        option.textContent = name;
+        select.appendChild(option);
+    });
+
+    const selected = models.includes(preferred) ? preferred : models[0];
+    select.value = selected;
+    return selected;
+}
+
+function toggleManualModel() {
+    const mode = document.getElementById("modelMode").value;
+    document.getElementById("manualModelRow").hidden = mode !== "manual";
+}
+
+function renderModelSettings(data) {
+    const chatModels = data.chat_models || [];
+    const embeddingModels = data.embedding_models || [];
+
+    const defaultModel = fillModelSelect(
+        "defaultModel", chatModels, data.default_model
+    );
+
+    document.getElementById("modelMode").value = data.mode || "auto";
+
+    fillModelSelect(
+        "manualModel", chatModels, data.manual_model || defaultModel
+    );
+    fillModelSelect(
+        "generalModel",
+        chatModels,
+        data.task_models?.general || defaultModel
+    );
+
+    const configuredCoding = data.task_models?.coding;
+    const codingModel = chatModels.includes(configuredCoding)
+        ? configuredCoding : defaultModel;
+
+    fillModelSelect("codingModel", chatModels, codingModel);
+    toggleManualModel();
+
+    const installedList = document.getElementById("installedModelList");
+    installedList.replaceChildren();
+
+    if (!chatModels.length) {
+        const item = document.createElement("li");
+        item.className = "empty-model-list";
+        item.textContent = "No chat-capable models found.";
+        installedList.appendChild(item);
+    } else {
+        chatModels.forEach(name => {
+            const item = document.createElement("li");
+            item.textContent = name;
+            installedList.appendChild(item);
+        });
+    }
+
+    const embeddingList = document.getElementById("embeddingModelList");
+    embeddingList.replaceChildren();
+
+    if (!embeddingModels.length) {
+        const item = document.createElement("li");
+        item.className = "empty-model-list";
+        item.textContent = "No embedding models found.";
+        embeddingList.appendChild(item);
+    } else {
+        embeddingModels.forEach(name => {
+            const item = document.createElement("li");
+            item.textContent = name;
+            embeddingList.appendChild(item);
+        });
+    }
+
+    const activeList = document.getElementById("activeModelList");
+    activeList.replaceChildren();
+
+    const active = data.active_models || [];
+    if (!active.length) {
+        const item = document.createElement("li");
+        item.className = "empty-model-list";
+        item.textContent = "No models currently loaded in memory.";
+        activeList.appendChild(item);
+    } else {
+        active.forEach(name => {
+            const item = document.createElement("li");
+            const label = document.createElement("span");
+            label.textContent = name;
+
+            const button = document.createElement("button");
+            button.className = "unload-model";
+            button.textContent = "Unload";
+            button.addEventListener("click", () => unloadModel(name));
+
+            item.append(label, button);
+            activeList.appendChild(item);
+        });
+    }
+
+    const activeLabel = active.length
+        ? `Active: ${active.join(", ")}`
+        : `Selected: ${data.selected_models?.general || defaultModel || "None"}`;
+
+    const statusText = document.getElementById("modelStatusText");
+    if (statusText) statusText.textContent = `Local · ${activeLabel}`;
+
+    const saveButton = document.getElementById("saveModelsButton");
+    saveButton.disabled = chatModels.length === 0;
+
+    if (configuredCoding && !chatModels.includes(configuredCoding)) {
+        showModelNotice(
+            `Coding model ${configuredCoding} is not installed. ` +
+            `Current fallback: ${codingModel || "no available model"}.`
+        );
+    } else {
+        showModelNotice("Model settings loaded.");
+    }
+}
+
+async function loadModelSettings() {
+    showModelNotice("Loading model information...");
+    try {
+        const data = await apiRequest("/models");
+        renderModelSettings(data);
+    } catch (error) {
+        showModelNotice(error.message, true);
+    }
+}
+
+async function saveModelSettings() {
+    const installed = document.getElementById("defaultModel");
+    if (!installed.value) {
+        showModelNotice("Install an Ollama model before saving settings.", true);
+        return;
+    }
+
+    const payload = {
+        mode: document.getElementById("modelMode").value,
+        default_model: installed.value,
+        manual_model: document.getElementById("manualModel").value || null,
+        task_models: {
+            general: document.getElementById("generalModel").value,
+            coding: document.getElementById("codingModel").value
+        }
+    };
+
+    const button = document.getElementById("saveModelsButton");
+    button.disabled = true;
+    showModelNotice("Saving model settings...");
+
+    try {
+        const data = await apiRequest("/models", {
+            method: "PUT",
+            body: JSON.stringify(payload)
+        });
+        renderModelSettings(data);
+        showModelNotice("Model settings saved successfully.");
+    } catch (error) {
+        showModelNotice(error.message, true);
+    } finally {
+        button.disabled = false;
+    }
+}
+
+async function unloadModel(modelName) {
+    if (!window.confirm(`Unload ${modelName} from memory?`)) return;
+
+    showModelNotice(`Unloading ${modelName}...`);
+
+    try {
+        const data = await apiRequest("/models/unload", {
+            method: "POST",
+            body: JSON.stringify({model_name: modelName})
+        });
+        renderModelSettings(data);
+        showModelNotice(`${modelName} unloaded successfully.`);
+    } catch (error) {
+        showModelNotice(error.message, true);
+    }
+}
+
+// Navigation between AI Chat and the active Model Manager Settings page.
 document.querySelectorAll("nav a").forEach(link => {
     link.addEventListener("click", event => {
         event.preventDefault();
-        document.querySelectorAll("nav a").forEach(item => item.classList.remove("active"));
+
+        document.querySelectorAll("nav a").forEach(item => {
+            item.classList.remove("active");
+        });
         link.classList.add("active");
 
-        if (link.dataset.page !== "chat") {
-            alert(`${link.textContent.trim()} will be available in a future DOOM module update.`);
+        const main = document.querySelector(".main");
+        const settings = document.getElementById("settingsPage");
+
+        if (link.dataset.page === "settings") {
+            main.classList.add("show-settings");
+            settings.hidden = false;
+            loadModelSettings();
+        } else {
+            main.classList.remove("show-settings");
+            settings.hidden = true;
+
+            if (link.dataset.page !== "chat") {
+                alert(
+                    `${link.textContent.trim()} will be available in a future DOOM module update.`
+                );
+            }
         }
     });
 });

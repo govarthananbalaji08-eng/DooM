@@ -35,10 +35,10 @@ The installer creates a project-local virtual environment and registers a `doom`
 
 ### Get the current development branch
 
-Until the v0.3 work is merged into the default branch, clone the development branch explicitly:
+Until the v0.4 work is merged into the default branch, clone the development branch explicitly:
 
 ```bash
-git clone --branch dev/v0.3 --single-branch https://github.com/govarthananbalaji08-eng/DooM.git
+git clone --branch dev/v0.4-model-manager --single-branch https://github.com/govarthananbalaji08-eng/DooM.git
 cd DooM
 ./install.sh
 ```
@@ -230,7 +230,7 @@ Then remove the `DOOM LOCAL BIN PATH` block added by the installer from your she
 ## Development
 
 ```bash
-git clone --branch dev/v0.3 --single-branch https://github.com/govarthananbalaji08-eng/DooM.git
+git clone --branch dev/v0.4-model-manager --single-branch https://github.com/govarthananbalaji08-eng/DooM.git
 cd DooM
 python3 -m venv venv
 source venv/bin/activate
